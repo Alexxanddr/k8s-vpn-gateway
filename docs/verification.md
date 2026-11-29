@@ -100,6 +100,15 @@ new attempts. These are observations under the tested conditions, not a universa
 claim about every CNI/runtime or protocol. The dedicated test namespaces, their
 provider Secret and the retained test webhooks were removed after verification.
 
+On 2026-11-29, a targeted two-node Flannel run reproduced the UDP handshake
+timeout. The gateway received requests on `eth0` and selected the provider
+tunnel interface and source address for replies. With OpenVPN `multihome`,
+replies used the gateway Pod IPv4 address and exited `eth0`. Both node
+placements completed the handshake and showed the same VPN egress address,
+distinct from ordinary egress. The client guard dropped traffic when a
+temporary route forced it toward `eth0`, and VPN egress recovered after the
+route was removed.
+
 ## Acceptance matrix
 
 | Criterion | Evidence required |
@@ -115,7 +124,7 @@ provider Secret and the retained test webhooks were removed after verification.
 | Multi-node | Distinct actual gateway/client node names and successful traffic |
 | Admission conflicts | Dry-run incompatible root/caps/guard tampering rejected; final state validates |
 
-The controlled public receiver, cross-node deployment, pathological MTUs,
+The controlled public receiver, pathological MTUs,
 certificate/root rotation and an independently controlled external DNS observer
 need separate lab runs. The controlled TCP/UDP fixture passed its localhost
 self-check; no controlled public receiver was available for this run. A failed curl alone is never recorded as proof of no bypass.
