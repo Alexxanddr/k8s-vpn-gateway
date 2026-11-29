@@ -343,9 +343,11 @@ redirect-gateway def1 local
 }
 
 func Overlay() error {
+	// Reply from the Service's backend Pod IP so Gluetun selects the CNI route.
 	config := common + `server 198.18.0.0 255.255.255.0
 topology subnet
 port 1194
+multihome
 remote-cert-tls client
 dh none
 duplicate-cn

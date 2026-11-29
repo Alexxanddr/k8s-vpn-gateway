@@ -65,8 +65,10 @@ reports `ip=SOURCE_ADDRESS`; the UDP receiver returns its observed source and a
 nonce. Inspect its logs alongside the ordinary-path counters.
 
 For a multi-node test, schedule the gateway with `gatewayNodeSelector` and set
-`CLIENT_NODE` to the hostname label of a different node. The suite reports the actual placements; it must
-not label a single-node run as cross-node proof.
+`CLIENT_NODE` to the hostname label of a different node. Set
+`REQUIRE_CROSS_NODE=1` to fail the test if the actual placements share a node.
+The cross-node check requires successful VPN egress and a different ordinary
+egress address.
 
 ## Executed on Talos
 

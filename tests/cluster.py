@@ -10,6 +10,7 @@ NS = os.environ.get("TEST_NAMESPACE", "vpn-client-test")
 GW = os.environ.get("GATEWAY_NAMESPACE", "vpn-gateway-test")
 TOOLS = os.environ["TEST_IMAGE"]
 FAULTS = os.environ.get("RUN_FAULTS") == "1"
+REQUIRE_CROSS_NODE = os.environ.get("REQUIRE_CROSS_NODE") == "1"
 URL = os.environ.get("TEST_URL", "https://1.1.1.1/cdn-cgi/trace")
 ARTIFACTS = Path(os.environ.get("ARTIFACTS", "artifacts/cluster"))
 ARTIFACTS.mkdir(parents=True, exist_ok=True)
@@ -149,10 +150,19 @@ apply(pod("vpn-selected"))
 apply(pod("vpn-ordinary", False))
 ready("vpn-selected")
 ready("vpn-ordinary")
+client_node = obj("-n", NS, "get", "pod", "vpn-selected")["spec"]["nodeName"]
+gateway_pods = obj("-n", GW, "get", "pods", "-l", "app=vpn-gateway")["items"]
+gateway_node, = (p["spec"]["nodeName"] for p in gateway_pods
+                 if not p["metadata"].get("deletionTimestamp")
+                 and any(c["type"] == "Ready" and c["status"] == "True"
+                         for c in p["status"].get("conditions", [])))
+cross_node = client_node != gateway_node
+assert not REQUIRE_CROSS_NODE or cross_node, f"client and gateway both scheduled on {client_node}"
 vpn_ip = wait_vpn("vpn-selected")
 plain_ip = ip(curl("vpn-ordinary").stdout)
 assert vpn_ip != plain_ip, "VPN and ordinary egress addresses are identical"
 print("Selected and unselected IP behavior: PASS", flush=True)
+print("Cross-node:", "PASS" if cross_node else "NOT DEMONSTRATED (schedule client/gateway on different nodes)", flush=True)
 
 # A user init proves the ordinary path is blocked before that init executes.
 p = pod("vpn-init")
@@ -304,9 +314,4 @@ continuous=(ARTIFACTS / "continuous-traffic.log").read_text()
 assert "connection-reuse=0" in continuous, "no pre-existing HTTP connection was observed"
 observed=[line[3:] for line in continuous.splitlines() if line.startswith("ip=")]
 assert all(value != plain_ip for value in observed), "ordinary source address observed during faults"
-nodes = obj("get", "nodes")["items"]
-client_node = obj("-n", NS, "get", "pod", "vpn-selected")["spec"]["nodeName"]
-gateway_node = obj("-n", GW, "get", "pods", "-l", "app=vpn-gateway")["items"][0]["spec"]["nodeName"]
-print("Cross-node:", "PASS" if client_node != gateway_node else "NOT DEMONSTRATED (schedule client/gateway on different nodes)", flush=True)
-assert len(nodes) > 0
 print("Ordinary path bypass counters: zero. See ignored artifacts/cluster for evidence.", flush=True)
