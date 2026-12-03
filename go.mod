@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	github.com/miekg/dns v1.1.73
 	k8s.io/api v0.37.2
-	k8s.io/apimachinery v0.37.2
+	k8s.io/apimachinery v0.37.3
 )
 
 require (
